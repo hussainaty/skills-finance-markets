@@ -89,7 +89,7 @@ STRINGS = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""")
 
 
 def statements(lines, max_lines: int = 60):
-    """Yield (path, where, first_line, joined): joined adds the lines that close the brackets opened on the first one."""
+    """Yield (path, where, first_line, joined, extra_lines): joined adds the lines that close the brackets opened on the first one."""
     lines = [(p, w, COMMENT.sub(lambda m: m.group(1) or "", t)) for p, w, t in lines]
     depths = [STRINGS.sub("", t) for _, _, t in lines]
     for i, (path, where, first) in enumerate(lines):
@@ -102,14 +102,62 @@ def statements(lines, max_lines: int = 60):
             if not depth or j == len(lines) or j - i >= max_lines or lines[j][0] != path or lines[j][1].rpartition("line")[0] != cell:
                 break
             parts.append(lines[j][2].strip())
-        yield path, where, parts[0], " ".join(parts)
+        yield path, where, parts[0], " ".join(parts), len(parts) - 1
+
+
+SHIFT = re.compile(r"\.shift\(\s*(?:periods\s*=\s*)?-\s*\d")
+
+
+def shift_owner(code: str, masked: str, at: int):
+    """(name, position, is_dict_key) of what the value at `at` is stored in: the nearest dict key, keyword or assignment around it."""
+    level = crossed = 0
+    blocked, outer = False, None                      # blocked: behind a comma, so names in this bracket belong to a neighbour
+    found = None
+    for i in range(at - 1, -1, -1):
+        ch = masked[i]
+        if ch in ")]}":
+            level += 1
+        elif ch in "([{":
+            if level:
+                level -= 1
+            else:
+                crossed, blocked, outer = crossed + 1, False, None
+        elif level:
+            continue
+        elif ch == ",":
+            blocked = True
+        elif ch == ":" and not blocked:
+            m = re.search(r"['\"]([^'\"]+)['\"]\s*$", code[:i])
+            if m:
+                found = (m.group(1), m.start(), True); break
+        elif ch == "=" and masked[i + 1:i + 2] != "=" and masked[i - 1:i] not in ("=", "!", "<", ">"):
+            m = re.search(r"(?:['\"]([^'\"]+)['\"]\s*\]|\b(\w+))\s*[-+*/|&]?$", code[:i])
+            if m and not blocked:
+                found = (m.group(1) or m.group(2), m.start(), False); break
+            outer = outer or (m and (m.group(1) or m.group(2), m.start(), False))       # a, b = x, y.shift(-1)
+    found = found or outer
+    if found and crossed:                             # inside a call: .rename("target") names the column
+        end, level = at, 0
+        while end < len(masked) and not (level == 0 and masked[end] in ",)]}"):
+            level += (masked[end] in "([{") - (masked[end] in ")]}")
+            end += 1
+        m = re.search(r"\.rename\(\s*['\"]([^'\"]+)", code[at:end])
+        found = (m.group(1), *found[1:]) if m else found
+    return found
+
+
+ASSIGNS = re.compile(r"\s*(?:\w+\s*\[\s*['\"]([^'\"]+)['\"]\s*\]|(\w+))\s*(?::[^=]+)?=(?!=)")
 
 
 def scan_code(root: Path, include_tests: bool = False) -> list[dict]:
     out: list[dict] = []
     split_seen: dict[Path, bool] = {}
     base = root if root.is_dir() else root.parent
-    for path, where, first, code in statements(iter_code(root, include_tests)):
+    label_lines = 0                                  # lines left inside a `targets = {...}` or `y = pd.DataFrame(...)`
+    for path, where, first, code, extra in statements(iter_code(root, include_tests)):
+        a = ASSIGNS.match(first)
+        in_label = label_lines > 0 or bool(a and LABEL_NAME.search(a.group(1) or a.group(2)))
+        label_lines = max(label_lines - 1, extra if in_label else 0)
         if not first.strip():
             continue
         here = len(first)                            # a hit that starts on a later line is reported on that line
@@ -125,9 +173,10 @@ def scan_code(root: Path, include_tests: bool = False) -> list[dict]:
             if starts_here(rx.search(code)):
                 add(status, cid, msg)
         # negative shift: label is fine, a feature is leakage
-        for m in re.finditer(r"(?:\[\s*['\"]([^'\"]+)['\"]\s*\]|\b(\w+))\s*=\s*[^=\n]*\.shift\(\s*(?:periods\s*=\s*)?-\s*\d", code):
-            name = m.group(1) or m.group(2) or ""
-            if LABEL_NAME.search(name) or not starts_here(m) or re.search(r"['\"]\s*:", m.group(0)):    # a dict entry is judged on its own line
+        masked = STRINGS.sub(lambda m: m.group(0)[0] + "x" * (len(m.group(0)) - 2) + m.group(0)[-1], code)
+        owners = {shift_owner(code, masked, m.start()) for m in SHIFT.finditer(masked)}
+        for name, pos, is_key in sorted(o for o in owners if o and o[1] < here):
+            if LABEL_NAME.search(name) or is_key and in_label:       # targets = {"1d": ...}: every column is a label
                 continue
             add("FAIL", "future-shift", f"'{name}' is built with shift(-n), so it holds a future value; "
                                         "only the label may look forward")

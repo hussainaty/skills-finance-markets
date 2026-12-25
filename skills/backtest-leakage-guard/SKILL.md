@@ -48,6 +48,6 @@ Add `--json out.json` before the command to save results. Exit codes: 0 no FAIL,
 
 ## Measured
 
-- **Unit tests** (`tests/`, 16): every planted leak found, the label shift not flagged, a clean pipeline gives no findings, notebooks scanned, calls wrapped over lines, libraries/tests/docstrings skipped, split, data and sanity checks, exit codes.
+- **Unit tests** (`tests/`, 17): every planted leak found, the label shift not flagged, a clean pipeline gives no findings, notebooks scanned, calls wrapped over lines, libraries/tests/docstrings skipped, split, data and sanity checks, exit codes.
 - **Real project:** a stock-volatility thesis project (about 230 Python files and notebooks outside tests and libraries): 1 FAIL, which is the leak the project plants on purpose to show its effect; no false alarms. The first version raised 225 findings, mostly from a bundled pandas copy and tests, which is why those are now skipped.
 - **Lift:** not measured yet.

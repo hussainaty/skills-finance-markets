@@ -92,6 +92,32 @@ class Code(unittest.TestCase):
                           ("rolling-centered", "ok.py line 5"), ("shuffled-split", "ok.py line 1")])
 
 
+    def shifts(self, text):
+        (self.root / "s.py").write_text(text, encoding="utf-8")
+        return [(r["message"].split("'")[1], int(r["where"].split()[-1])) for r in lg.scan_code(self.root)]
+
+    def test_future_shift_is_judged_by_the_column_it_fills(self):
+        leaks = {"feats = pd.DataFrame({'mom5': close.shift(-5)})\n": [("mom5", 1)],
+                 "feats = pd.DataFrame({\n    'target': c.shift(-1),\n    'mom5': f(\n        c.shift(-5)),\n})\n": [("mom5", 3)],
+                 "df['m'] = df['c'].map({'a': 1}).shift(-1)\n": [("m", 1)],
+                 "df = df.assign(target=c.shift(-1), lead=c.shift(-2))\n": [("lead", 1)],
+                 "y_pred = model.predict(df.assign(mom=df.c.shift(-1)))\n": [("mom", 1)],
+                 "y_pred = model.predict(\n    df.assign(\n        mom=df.c.shift(-1)))\n": [("mom", 3)],
+                 "df.loc[:, 'mom'] = c.shift(-5)\n": [("mom", 1)],
+                 "a, b = x, c.shift(-1)\n": [("b", 1)],
+                 "df['x'] = c.shift(-1).rename('target')\n": [("x", 1)],
+                 "df = pd.concat([\n    df,\n    c.shift(-5).rename('mom'),\n], axis=1)\n": [("mom", 1)]}
+        for text, want in leaks.items():
+            self.assertEqual(self.shifts(text), want, text)
+        self.assertEqual(self.shifts("labels = f(\n    {'h1': c.shift(-1)},\n)\nfeats = {'h1': c.shift(-1)}\n"), [("h1", 4)])
+        for text in ("targets = {'1d': c.shift(-1), '5d': c.shift(-5)}\n", "y = pd.DataFrame({'ret': c.shift(-1)/c-1})\n",
+                     "labels = pd.DataFrame({\n    'h1': c.shift(-1),\n    'h5': f(\n        c.shift(-5)),\n})\n",
+                     "d = pd.DataFrame({'target': c.shift(-1)})\n", "df = pd.concat([\n    df,\n    df['close'].shift(-5).rename('target'),\n], axis=1)\n",
+                     "df = df.assign(\n    y=lambda d: d['c'].shift(-1),\n)\n", "ok = f(a == c.shift(1))\n", "df['m'] = c.shift(5)\n",
+                     "s = '.shift(-1)'\n"):
+            self.assertEqual(self.shifts(text), [], text)
+
+
 class Split(unittest.TestCase):
     def test_weekend_does_not_count_as_trading_days(self):
         args = ["split", "--train-end", "2024-06-07", "--test-start", "2024-06-13", "--horizon", "5"]
