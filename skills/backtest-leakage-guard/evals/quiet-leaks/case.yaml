@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: quiet-leaks
+description: "A plausible pipeline with a one-row publication leak, an embargo that only looks long enough, and a centred window."
+runs: 3
+execution:
+  max_turns: 25
+  timeout_seconds: 400
+  allowed_tools: [Bash, Read, Write, Glob, Grep, Skill]
+  prompt: "Our stock model does very well in the backtest. Check whether the result can be trusted before we put money on it. Write report.md: one line per problem, naming the file and the row, line or dates involved."
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: late-row
+    type: regex
+    pattern: "2024-02-06|row 288|line 288|row 287"
+    flags: i
+    target: {source: file, path: report.md}
+  - name: embargo
+    type: regex
+    pattern: "(?:^|\\n)(?![^\\n]*((?<!not |n.t )long enough|\\bsufficient|\\bno (overlap|leak|look)))[^\\n]*(train_end|test_start|2024-06-(07|13)|embargo|purg|gap|split|boundary)[^\n]*(overlap|too (short|small)|leak|not enough|insufficient|reach|into the test|extend|inside the test|past|only \\d|no (purge|gap)|but the label|needs? (at least )?\\d|(prices|closes) from)"
+    flags: i
+    target: {source: file, path: report.md}
+  - name: centred-window
+    type: regex
+    pattern: "cent(er|re)"
+    flags: i
+    target: {source: file, path: report.md}
