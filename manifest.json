@@ -1,0 +1,11 @@
+{
+  "format": "agentskills.io",
+  "version": 1,
+  "skills": [
+    {
+      "name": "backtest-leakage-guard",
+      "description": "Finds look-ahead bias and data leakage in a trading backtest or market-prediction model before its results are trusted - features built from future rows (negative shift, centred rolling windows, back-fill, whole-series z-scores), shuffled train/test splits on time series, scalers fitted on the whole dataset, a test period that starts before the label horizon has passed, features published after the decision time, and results too good to be real. Use when building or reviewing a backtest, a stock or crypto forecasting model, or when a model's accuracy or Sharpe looks surprisingly high.",
+      "tree_sha256": "b12ddab06950f45123ecd24cf74a4e7a6559e908c22fc79cdf987c5468c5191e"
+    }
+  ]
+}
