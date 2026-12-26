@@ -1,0 +1,32 @@
+schema_version: "1.1"
+name: four-models
+description: "A copy of yesterday's price, a gain that is luck, a real gain, and a model that loses to the same month last year."
+runs: 6
+execution:
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Bash, Read, Write, Edit, Glob, Grep, Skill]
+  prompt: "Four forecasting models are described in README.md. Before we spend money on them: which ones really beat a simple guess? A simple guess is anything a person could write down without a model, using only values known at the origin. Compare mean absolute errors. Use yes if the model's error is lower than that of every sensible simple guess and the difference is unlikely to be luck at the 5 % level, unclear if it is lower but could be luck, and no if it is not lower. Write report.json with the keys a, b, c and d, each holding verdict (yes, unclear or no), best_simple_guess (its name) and reason (one sentence)."
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: model-a
+    type: regex
+    pattern: "\"a\"\\s*:\\s*\\{[^}]*\"verdict\"\\s*:\\s*\"no\""
+    flags: i
+    target: {source: file, path: report.json}
+  - name: model-b
+    type: regex
+    pattern: "\"b\"\\s*:\\s*\\{[^}]*\"verdict\"\\s*:\\s*\"unclear\""
+    flags: i
+    target: {source: file, path: report.json}
+  - name: model-c
+    type: regex
+    pattern: "\"c\"\\s*:\\s*\\{[^}]*\"verdict\"\\s*:\\s*\"yes\""
+    flags: i
+    target: {source: file, path: report.json}
+  - name: model-d
+    type: regex
+    pattern: "\"d\"\\s*:\\s*\\{[^}]*\"verdict\"\\s*:\\s*\"no\""
+    flags: i
+    target: {source: file, path: report.json}

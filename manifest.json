@@ -6,6 +6,11 @@
       "name": "backtest-leakage-guard",
       "description": "Finds look-ahead bias and data leakage in a trading backtest or market-prediction model before its results are trusted - features built from future rows (negative shift, centred rolling windows, back-fill, whole-series z-scores), shuffled train/test splits on time series, scalers fitted on the whole dataset, a test period that starts before the label horizon has passed, features published after the decision time, and results too good to be real. Use when building or reviewing a backtest, a stock or crypto forecasting model, or when a model's accuracy or Sharpe looks surprisingly high.",
       "tree_sha256": "773604318df9a31917adad7a9da18ac4ee079ea3d316b56577095b12f92649a3"
+    },
+    {
+      "name": "forecast-check",
+      "description": "Tests whether saved forecasts really beat a simple guess - last value, drift, mean and same season last time - with the error at each horizon, a significance test that allows for overlapping forecasts, a correction for how many models were tried, and a warning when a model only copies yesterday's price. Use when judging a stock, sales or demand forecasting model, comparing models, or when a forecast chart looks almost perfect. It scores results and trains nothing.",
+      "tree_sha256": "8dbee4a7cecb493590dc0ecc1f882c53bb762911ac0ee9ce6f7a029a75a2a619"
     }
   ]
 }
